@@ -1,42 +1,67 @@
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #0f172a;     /* slate-900 */
+  --card: #111827;   /* gray-900 */
+  --text: #e5e7eb;   /* gray-200 */
+  --accent: #38bdf8; /* sky-400 */
+  --muted: #9ca3af;  /* gray-400 */
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+* { box-sizing: border-box; }
 
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
+html, body {
+  height: 100%;
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-* {
-  box-sizing: border-box;
-  padding: 0;
   margin: 0;
+  background: linear-gradient(180deg, var(--bg), #020617); /* slate-950 */
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, Segoe UI, Roboto, Helvetica, Arial, Apple Color Emoji, Segoe UI Emoji;
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
+.container {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
 }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
-  }
+.card {
+  background: var(--card);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 10px 30px rgba(2,6,23,0.5); /* slate-950 shadow */
+}
+
+.label { color: var(--muted); font-size: 14px; }
+.input, .text {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: #0b1220;
+  color: var(--text);
+}
+.row { display: grid; gap: 12px; }
+.grid2 { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; }
+.btn {
+  appearance: none;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--accent);
+  color: #001018;
+}
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.hr { height: 1px; background: rgba(255,255,255,0.08); margin: 20px 0; }
+.helper { color: var(--muted); font-size: 13px; }
+.viewer {
+  width: 100%;
+  height: 80vh;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0b1220;
 }
