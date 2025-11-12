@@ -6,6 +6,9 @@ import { NextRequest } from "next/server";
  * Proxies the multipart/form-data to the FastAPI backend.
  * Adds X-API-Key from server env. Returns either a JSON response (application/json)
  * or the processed PDF (application/pdf) exactly as received from the backend.
+ *
+ * NOTE: changed to stream the incoming body directly to the backend (no req.formData())
+ * and added `duplex: "half"` so Node's fetch can send a streaming body.
  */
 export async function POST(req: NextRequest) {
   const backendUrl = process.env.BACKEND_URL;
@@ -18,53 +21,43 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Read incoming multipart form (file + optional dropbox_path)
-  const incoming = await req.formData();
-  const file = incoming.get("file");
-  const dropboxPath = incoming.get("dropbox_path");
+  try {
+    // Build target URL and preserve any incoming query params (e.g. dropbox_path)
+    const target = new URL("/process", backendUrl);
+    const incomingUrl = new URL(req.url);
+    incomingUrl.searchParams.forEach((v, k) => target.searchParams.set(k, v));
 
-  if (!(file instanceof Blob)) {
-    return new Response(JSON.stringify({ error: "Missing 'file' upload" }), {
-      status: 400,
+    // Forward Content-Type (multipart boundary) if present
+    const incomingContentType = req.headers.get("content-type");
+    const forwardHeaders: Record<string, string> = {
+      "X-API-Key": apiKey,
+    };
+    if (incomingContentType) forwardHeaders["content-type"] = incomingContentType;
+
+    // Stream body directly to backend. duplex: "half" required for Node fetch with streaming body.
+    const backendRes = await fetch(target.toString(), {
+      method: "POST",
+      headers: forwardHeaders,
+      body: req.body,
+      // allow streaming body in Node 18+ / Next runtime
+      // @ts-ignore - runtime fetch supports this option
+      duplex: "half",
+    });
+
+    // Pass through headers (clean up hop-by-hop/CORS headers)
+    const resHeaders = new Headers(backendRes.headers);
+    resHeaders.delete("access-control-allow-origin");
+    resHeaders.delete("access-control-allow-credentials");
+
+    return new Response(backendRes.body, {
+      status: backendRes.status,
+      statusText: backendRes.statusText,
+      headers: resHeaders,
+    });
+  } catch (err: any) {
+    return new Response(JSON.stringify({ error: String(err?.message || err) }), {
+      status: 502,
       headers: { "content-type": "application/json" },
     });
   }
-
-  // Prepare form data for backend
-  const form = new FormData();
-  form.set("file", file, (file as File).name || "upload.pdf");
-  if (typeof dropboxPath === "string" && dropboxPath.trim() !== "") {
-    // NOTE: FastAPI /process currently expects dropbox_path as a query param (or Form if you change it).
-    // We'll send it as a query param to be 100% compatible with your current code.
-  }
-
-  // Build URL with optional dropbox_path as query param (matches current FastAPI signature)
-  const url = new URL("/process", backendUrl);
-  if (typeof dropboxPath === "string" && dropboxPath.trim() !== "") {
-    url.searchParams.set("dropbox_path", dropboxPath.trim());
-  }
-
-  // Call backend
-  const res = await fetch(url.toString(), {
-    method: "POST",
-    headers: {
-      "X-API-Key": apiKey,
-    },
-    body: form,
-  });
-
-  // Pass through body and headers unchanged
-  const contentType = res.headers.get("content-type") || "";
-  const resHeaders = new Headers(res.headers);
-
-  // Ensure no CORS confusion between server and client
-  resHeaders.delete("access-control-allow-origin");
-  resHeaders.delete("access-control-allow-credentials");
-
-  // Stream back directly
-  return new Response(res.body, {
-    status: res.status,
-    statusText: res.statusText,
-    headers: resHeaders,
-  });
 }
